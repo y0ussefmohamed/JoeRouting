@@ -13,9 +13,10 @@ public struct RouterView<Content: View>: View, Router {
     @State private var path: [AnyDestination] = []
 
     @State private var sheetScreen: AnyDestination?
+    @State private var sheetOnDismiss: (@MainActor () -> Void)?
     @State private var fullScreenCoverScreen: AnyDestination?
-    @State private var alert: AnyAppAlert?
-    @State private var alertOption: AlertType = .alert
+    @State private var fullScreenCoverOnDismiss: (@MainActor () -> Void)?
+    @State private var alertCoordinator = AlertCoordinator()
     @State private var modal: AnyDestination?
 
     public var isOrigin: Bool = true
@@ -34,17 +35,46 @@ public struct RouterView<Content: View>: View, Router {
     }
 
     public var body: some View {
+        let alertBinding = Binding<AnyAppAlert?>(
+            get: { alertCoordinator.currentAlert },
+            set: { newValue in
+                if newValue == nil {
+                    alertCoordinator.handleSystemDismiss(for: .alert)
+                }
+            }
+        )
+        let dialogBinding = Binding<AnyAppAlert?>(
+            get: { alertCoordinator.currentDialog },
+            set: { newValue in
+                if newValue == nil {
+                    alertCoordinator.handleSystemDismiss(for: .confirmationDialog)
+                }
+            }
+        )
+
         NavigationStackIfNeeded(isOrigin: isOrigin, path: $path) {
             content(self)
-                .sheetViewModifier(screen: $sheetScreen)
-                .fullScreenCoverViewModifier(screen: $fullScreenCoverScreen)
-                .showCustomAlert(type: alertOption, alert: $alert)
+                .sheetViewModifier(screen: $sheetScreen) {
+                    let callback = sheetOnDismiss
+                    sheetOnDismiss = nil
+                    callback?()
+                }
+                .fullScreenCoverViewModifier(screen: $fullScreenCoverScreen) {
+                    let callback = fullScreenCoverOnDismiss
+                    fullScreenCoverOnDismiss = nil
+                    callback?()
+                }
+                .showCustomAlerts(alert: alertBinding, dialog: dialogBinding)
         }
         .modalViewModifier(modal: $modal)
         .environment(\.router, self)
     }
 
-    public func showScreen<T: View>(segueOption: SegueOption, @ViewBuilder destinationView: @escaping (any Router) -> T) {
+    public func showScreen<T: View>(
+        segueOption: SegueOption,
+        onDismiss: (@MainActor () -> Void)? = nil,
+        @ViewBuilder destinationView: @escaping (any Router) -> T
+    ) {
         let isNewOrigin = segueOption.startsNewNavigationStack
 
         let screenView = RouterView<T>(
@@ -54,18 +84,21 @@ public struct RouterView<Content: View>: View, Router {
             destinationView(newRouter)
         }
 
-        let destination = AnyDestination(destinationView: screenView)
-
         switch segueOption {
         case .push:
+            let destination = AnyDestination(destinationView: screenView, onDismiss: onDismiss)
             if isOrigin {
                 path.append(destination)
             } else {
                 screenStack.append(destination)
             }
         case .sheet:
+            let destination = AnyDestination(destinationView: screenView)
+            sheetOnDismiss = onDismiss
             sheetScreen = destination
         case .fullScreenCover:
+            let destination = AnyDestination(destinationView: screenView)
+            fullScreenCoverOnDismiss = onDismiss
             fullScreenCoverScreen = destination
         }
     }
@@ -75,14 +108,14 @@ public struct RouterView<Content: View>: View, Router {
     }
 
     public func showAlert<T: View & SendableMetatype>(_ option: AlertType, title: String, subtitle: String?, @ViewBuilder buttons: @escaping @MainActor @Sendable () -> T) {
-        self.alertOption = option
-        self.alert = AnyAppAlert(title: title, subtitle: subtitle, buttons: {
+        let appAlert = AnyAppAlert(title: title, subtitle: subtitle, buttons: {
             AnyView(buttons())
         })
+        alertCoordinator.present(option: option, alert: appAlert)
     }
 
     public func dismissAlert() {
-        alert = nil
+        alertCoordinator.dismissAll()
     }
 
     public func showModal<T: View>(@ViewBuilder destination: @escaping () -> T) {

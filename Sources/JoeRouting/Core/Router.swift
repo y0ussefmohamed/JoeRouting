@@ -15,7 +15,11 @@ public extension EnvironmentValues {
 public struct MockRouter: Router {
     nonisolated public init() {}
 
-    public func showScreen<T: View>(segueOption: SegueOption, @ViewBuilder destinationView: @escaping (any Router) -> T) {
+    public func showScreen<T: View>(
+        segueOption: SegueOption,
+        onDismiss: (@MainActor () -> Void)? = nil,
+        @ViewBuilder destinationView: @escaping (any Router) -> T
+    ) {
         print("Mock Router")
     }
 
@@ -42,7 +46,7 @@ public struct MockRouter: Router {
 
 @MainActor
 public protocol Router {
-    func showScreen<T: View>(segueOption: SegueOption, @ViewBuilder destinationView: @escaping (any Router) -> T)
+    func showScreen<T: View>(segueOption: SegueOption, onDismiss: (@MainActor () -> Void)?, @ViewBuilder destinationView: @escaping (any Router) -> T)
     func dismissScreen()
     func showAlert<T: View & SendableMetatype>(_ option: AlertType, title: String, subtitle: String?, @ViewBuilder buttons: @escaping @MainActor @Sendable () -> T)
     func dismissAlert()
@@ -51,6 +55,13 @@ public protocol Router {
 }
 
 public extension Router {
+    func showScreen<T: View>(
+        segueOption: SegueOption,
+        @ViewBuilder destinationView: @escaping (any Router) -> T
+    ) {
+        showScreen(segueOption: segueOption, onDismiss: nil, destinationView: destinationView)
+    }
+
     func showAlert(_ option: AlertType = .alert, title: String, subtitle: String? = nil) {
         showAlert(option, title: title, subtitle: subtitle) {
             Button("OK") {}

@@ -8,12 +8,14 @@
 import SwiftUI
 
 @MainActor
-public struct AnyDestination: Hashable, Sendable {
+public struct AnyDestination: Identifiable, Hashable, Sendable {
     public let id = UUID().uuidString
     public var view: AnyView
+    public var onDismiss: (@MainActor () -> Void)?
 
-    public init<T: View>(destinationView: T) {
+    public init<T: View>(destinationView: T, onDismiss: (@MainActor () -> Void)? = nil) {
         self.view = AnyView(destinationView)
+        self.onDismiss = onDismiss
     }
 
     nonisolated public func hash(into hasher: inout Hasher) {

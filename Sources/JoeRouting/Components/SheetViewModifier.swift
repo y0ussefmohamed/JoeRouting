@@ -8,29 +8,21 @@
 import SwiftUI
 
 public extension View {
-    func sheetViewModifier(screen: Binding<AnyDestination?>) -> some View {
+    func sheetViewModifier(screen: Binding<AnyDestination?>, onDismiss: (@MainActor () -> Void)? = nil) -> some View {
         self
-            .sheet(isPresented: Binding(ifNotNil: screen)) {
-                ZStack {
-                    if let value = screen.wrappedValue {
-                        value.view
-                    }
-                }
+            .sheet(item: screen, onDismiss: onDismiss) { destination in
+                destination.view
             }
     }
 
     @ViewBuilder
-    func fullScreenCoverViewModifier(screen: Binding<AnyDestination?>) -> some View {
+    func fullScreenCoverViewModifier(screen: Binding<AnyDestination?>, onDismiss: (@MainActor () -> Void)? = nil) -> some View {
         #if os(macOS)
-        self.sheetViewModifier(screen: screen)
+        self.sheetViewModifier(screen: screen, onDismiss: onDismiss)
         #else
         self
-            .fullScreenCover(isPresented: Binding(ifNotNil: screen)) {
-                ZStack {
-                    if let value = screen.wrappedValue {
-                        value.view
-                    }
-                }
+            .fullScreenCover(item: screen, onDismiss: onDismiss) { destination in
+                destination.view
             }
         #endif
     }

@@ -8,7 +8,8 @@
 import Foundation
 import SwiftUI
 
-public struct AnyAppAlert: Sendable {
+public struct AnyAppAlert: Identifiable, Sendable {
+    public let id: String = UUID().uuidString
     public var title: String
     public var subtitle: String?
     public var buttons: @MainActor @Sendable () -> AnyView

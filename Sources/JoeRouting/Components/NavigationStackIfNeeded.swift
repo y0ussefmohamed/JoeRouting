@@ -21,11 +21,15 @@ public struct NavigationStackIfNeeded<Content: View>: View {
     public var body: some View {
         if isOrigin {
             NavigationStack(path: $path) {
-                VStack {
-                    content
-                }
-                .navigationDestination(for: AnyDestination.self) { destination in
-                    destination.view
+                content
+                    .navigationDestination(for: AnyDestination.self) { destination in
+                        destination.view
+                    }
+            }
+            .onChange(of: path) { oldPath, newPath in
+                let remainingIds = Set(newPath.map(\.id))
+                for removed in oldPath.reversed() where !remainingIds.contains(removed.id) {
+                    removed.onDismiss?()
                 }
             }
         } else {
